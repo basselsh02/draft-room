@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft Room</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c22; --panel2:#1d242c; --line:#2a333d; --text:#e8edf2;
+    --muted:#93a1b0; --blue:#4c8dff; --red:#ff5c6c; --lock:#3a434e; --accent:#37d399;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 18px;border-bottom:1px solid var(--line);background:#12171d;position:sticky;top:0;z-index:5}
+  h1{font-size:16px;margin:0;letter-spacing:.2px;white-space:nowrap}
+  h1 span{color:var(--muted);font-weight:400;margin-left:8px;font-size:12px}
+  select,button,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+  button{cursor:pointer}
+  button:hover{border-color:#3b4a5a}
+  .grow{flex:1}
+  main{display:grid;grid-template-columns:300px 1fr 320px;gap:14px;padding:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tab{padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);font-size:12px;cursor:pointer}
+  .tab.on{background:#233247;border-color:#3a5b86}
+  .side-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .team-card{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel2);min-height:210px}
+  .team-card.blue{border-top:3px solid var(--blue)}
+  .team-card.red{border-top:3px solid var(--red)}
+  .team-card .name{font-weight:600;font-size:13px;margin-bottom:6px}
+  .slots{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+  .slot{width:74px;height:26px;border-radius:5px;border:1px dashed var(--line);font-size:11px;display:flex;align-items:center;justify-content:center;color:var(--muted);overflow:hidden;padding:0 3px}
+  .slot.filled{border-style:solid;color:var(--text);background:#202a35}
+  .slot.current{border-color:var(--accent);color:var(--accent)}
+  .slot.ban{opacity:.85;font-style:italic}
+  .stepbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:12px;color:var(--muted)}
+  .pill{padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:11px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:430px;overflow:auto;padding-right:4px}
+  .champ{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:6px;font-size:12px;text-align:left;cursor:pointer}
+  .champ small{display:block;color:var(--muted);font-size:10px}
+  .champ.locked{opacity:.45;cursor:not-allowed;border-style:dashed}
+  .champ.used{opacity:.55;cursor:not-allowed}
+  .champ:hover:not(.locked):not(.used){border-color:#3b4a5a;background:#222c37}
+  .hint{color:var(--muted);font-size:12px;margin:8px 0 0}
+  .stat{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #212a33;font-size:13px}
+  .stat:last-child{border-bottom:0}
+  .stat b{font-weight:600}
+  .stat span.small{color:var(--muted);font-size:11px}
+  .bar{height:4px;background:#243040;border-radius:3px;margin-top:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  .locklist{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .lock{font-size:11px;color:#c9d3dd;background:#232d38;border:1px solid var(--line);border-radius:4px;padding:2px 5px}
+  .lock em{color:var(--muted);font-style:normal}
+  .msg{font-size:12px;color:#ffd27a;min-height:16px;margin-top:6px}
+  .foot{grid-column:1/-1;color:var(--muted);font-size:11px;padding:0 4px}
+  .planhead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:13px}
+  .planhead .small{color:var(--muted);font-size:11px}
+  .chip{font-size:10px;text-transform:uppercase;letter-spacing:.06em;border:1px solid #7a5a1e;background:#2a2114;color:#ffcf80;border-radius:999px;padding:1px 7px}
+  .bar.thin i{opacity:.4}
+  .thinwarn{font-size:11px;color:#ffcf80;background:#241f14;border:1px solid #4a3a1c;border-radius:6px;padding:6px 8px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Draft Room <span>fearless draft board</span></h1>
+  <div class="grow"></div>
+  <label>Opponent <select id="opp"></select></label>
+  <label>Format <select id="fmt"><option>BO3</option><option>BO5</option></select></label>
+  <label>First pick <select id="fp"><option value="blue">Blue</option><option value="red">Red</option></select></label>
+  <label>Series <select id="demo"><option value="">new series</option></select></label>
+  <button id="reset">Reset</button>
+  <button id="export">Export plan</button>
+</header>
+<main>
+  <section class="panel">
+    <h2>Series</h2>
+    <div class="tabs" id="gametabs"></div>
+    <div class="stepbar"><span class="pill" id="steplabel">—</span><span id="stepwho"></span></div>
+    <div class="msg" id="msg"></div>
+    <h2 style="margin-top:14px">Locked by fearless</h2>
+    <div class="locklist" id="locked"><span class="hint">nothing yet</span></div>
+    <h2 style="margin-top:14px">Our bench</h2>
+    <div class="locklist" id="ours"><span class="hint">nothing yet</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="side-col">
+      <div class="team-card blue" id="card-blue"></div>
+      <div class="team-card red" id="card-red"></div>
+    </div>
+    <div class="stepbar" style="margin-top:12px">
+      <input id="search" placeholder="search champion" style="flex:1">
+      <span class="pill" id="count"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="planhead">Counter-strategy</h2>
+    <div id="plan"></div>
+    <h2 style="margin-top:14px">Pool under fearless</h2>
+    <div id="pool"></div>
+  </section>
+  <div class="foot" id="foot"></div>
+</main>
+<script src="engine.js"></script>
+<script src="plan.js"></script>
+<script>
+const OUR_TEAM = "Cloud9 Kia";
+const MIN_N = DraftPlan.MIN_N;
+let DATA=null, state=null, series=null;
+
+const $=id=>document.getElementById(id);
+const other=s=>s==="blue"?"red":"blue";
+
+async function boot(){
+  DATA = await (await fetch("data.json")).json();
+  const opp=$("opp");
+  DATA.teams.forEach(t=>{const o=document.createElement("option");o.value=t.team_id;o.textContent=`${t.name} (${t.games}g)`;opp.appendChild(o);});
+  const d=$("demo");
+  DATA.demo_series.forEach(s=>{const o=document.createElement("option");o.value=s.series_id;o.textContent=`${s.teams} · ${s.tournament}`;d.appendChild(o);});
+  opp.value = DATA.teams.find(t=>/T1|Gen\.G|Hanwha/.test(t.name))?.team_id || DATA.teams[0].team_id;
+  $("opp").onchange=()=>{newSeries()};
+  $("fmt").onchange=()=>{newSeries()};
+  $("fp").onchange=()=>{newSeries()};
+  $("demo").onchange=e=>{ if(e.target.value) loadDemo(e.target.value); else newSeries(); };
+  $("reset").onclick=()=>{ newSeries(); };
+  $("export").onclick=exportPlan;
+  $("search").oninput=renderGrid;
+  $("foot").textContent = `Data: ${DATA.games} complete games from ${DATA.series} series of the 2025-2026 LCK, LEC, LTA and LCS feeds. Aggregates only.`;
+  const qs=new URLSearchParams(location.search);
+  if(qs.get("opp")){ $("opp").value=qs.get("opp"); }
+  if(qs.get("demo")){ loadDemo(qs.get("demo")); if(qs.get("game")){ series.game=Number(qs.get("game")); render(); } }
+  else { newSeries(); if(qs.get("game")){ series.game=Number(qs.get("game")); render(); } }
+}
+
+function newSeries(){
+  series = new DraftEngine.Series({format:$("fmt").value, firstPickSide:$("fp").value});
+  state={msg:"", loaded:null};
+  render();
+}
+
+function loadDemo(sid){
+  const s=DATA.demo_series.find(x=>x.series_id===sid);
+  const fpSide = s.games[0].draft[0].side;
+  $("fp").value = fpSide;
+  series = new DraftEngine.Series({format:$("fmt").value, firstPickSide:fpSide});
+  const byGame={};
+  s.games.forEach(g=>{ byGame[g.game_index]=g.draft.map(d=>({...d})); });
+  series.load(byGame, {game: Math.min(3, Math.max(...s.games.map(g=>g.game_index)))});
+  state={msg:`Loaded a real series: ${s.teams} (${s.tournament}).`, loaded:s};
+  render();
+}
+
+const curDraft=()=>series.gameDraft();
+const step=()=>series.step();
+const usedEarlier=()=>new Set(series.lockedPicks().keys());
+const usedNow=()=>series.usedInGame();
+
+function opponent(){ return DATA.teams.find(t=>t.team_id===$("opp").value); }
+
+function ourSide(){
+  if(state.loaded){
+    const m={}; state.loaded.games[0].draft.forEach(d=>{ m[d.side]=d.team; });
+    const first=state.loaded.teams.split(" vs ")[0];
+    return m.blue===first ? "blue" : "red";
+  }
+  return $("fp").value;
+}
+
+function teamNames(){
+  if(state.loaded){ const m={}; state.loaded.games[0].draft.forEach(d=>{ m[d.side]=d.team; }); return m; }
+  const fp=$("fp").value; return {[fp]:OUR_TEAM, [other(fp)]: (opponent()?.name||"Opponent")};
+}
+
+function assign(champ){
+  const res=series.draft(champ);
+  state.msg = res.ok ? "" : res.reason;
+  render();
+}
+
+function renderFirstPick(){
+  const sel=$("fp"), names=teamNames();
+  const cur=sel.value || series.firstPickSide;
+  sel.innerHTML="";
+  for(const side of ["blue","red"]){
+    const o=document.createElement("option");
+    o.value=side; o.textContent=`${names[side]} (${side})`;
+    sel.appendChild(o);
+  }
+  sel.value=cur;
+}
+
+function render(){
+  renderFirstPick();
+  renderTabs(); renderCards(); renderGrid(); renderLocked(); renderPlan();
+  const cur=series.currentStep();
+  $("steplabel").textContent = cur ? `${cur.action==="ban"?"Ban":"Pick"} ${step()+1}/20` : "draft complete";
+  $("stepwho").textContent = cur ? (cur.role==="fp"?"first-pick side":"other side") : "";
+  $("msg").textContent = state.msg;
+  $("planhead").textContent = `Counter-strategy · game ${series.game}`;
+}
+
+function renderTabs(){
+  const n = $("fmt").value==="BO5"?5:3;
+  const t=$("gametabs"); t.innerHTML="";
+  for(let g=1;g<=n;g++){
+    const b=document.createElement("div");
+    b.className="tab"+(g===series.game?" on":"");
+    b.textContent=`Game ${g}`;
+    b.onclick=()=>{ series.game=g; state.msg=""; render(); };
+    t.appendChild(b);
+  }
+}
+
+function renderCards(){
+  const nm = teamNames();
+  const draft=curDraft();
+  for(const side of ["blue","red"]){
+    const card=$("card-"+side);
+    const team = nm[side] || (side===ourSide()?OUR_TEAM:(opponent()?.name||"Opponent"));
+    card.innerHTML=`<div class="name" style="color:${side==="blue"?"var(--blue)":"var(--red)"}">${team}</div>`;
+    const bl=document.createElement("div"); bl.className="hint"; bl.style.margin="4px 0 2px"; bl.textContent="BANS";
+    const bans=document.createElement("div"); bans.className="slots";
+    const pl=document.createElement("div"); pl.className="hint"; pl.style.margin="8px 0 2px"; pl.textContent="PICKS";
+    const picks=document.createElement("div"); picks.className="slots";
+    series.order.forEach((st,i)=>{
+      if(st.side!==side) return;
+      const d=draft[i];
+      const el=document.createElement("div");
+      el.className="slot"+(st.action==="ban"?" ban":"")+(d?" filled":"")+(i===draft.length?" current":"");
+      el.textContent = d? d.character : (i===draft.length? st.action : "·");
+      (st.action==="ban"?bans:picks).appendChild(el);
+    });
+    card.appendChild(bl); card.appendChild(bans); card.appendChild(pl); card.appendChild(picks);
+  }
+}
+
+function renderGrid(){
+  const q=($("search").value||"").toLowerCase();
+  const g=$("grid"); g.innerHTML="";
+  const locked=usedEarlier(), now=usedNow();
+  DATA.champions.filter(c=>!q||c.name.toLowerCase().includes(q)).forEach(c=>{
+    const b=document.createElement("button");
+    b.className="champ"+(locked.has(c.name)?" locked":(now.has(c.name)?" used":""));
+    const tag = locked.has(c.name)? `<small>locked · earlier game</small>` : (now.has(c.name)? `<small>used this game</small>`:`<small>${c.games} pro games</small>`);
+    b.innerHTML=`${c.name}${tag}`;
+    b.onclick=()=>assign(c.name);
+    g.appendChild(b);
+  });
+  $("count").textContent=`${DATA.champions.length} champions`;
+}
+
+function renderLocked(){
+  const locked=[...usedEarlier()].sort();
+  $("locked").innerHTML = locked.length? locked.map(c=>`<span class="lock">${c}</span>`).join("") : `<span class="hint">nothing yet</span>`;
+  const ours=curDraft().filter(d=>d.side===ourSide());
+  $("ours").innerHTML = ours.length? ours.map(d=>`<span class="lock">${d.character} <em>${d.action}</em></span>`).join("") : `<span class="hint">nothing yet</span>`;
+}
+
+function renderPlan(){
+  const nm=teamNames();
+  const oppName = nm[other(ourSide())];
+  const t = DATA.teams.find(x=>x.name===oppName) || opponent();
+  if(!t){ $("plan").innerHTML=""; $("pool").innerHTML=""; return; }
+  const g=series.game;
+  const locked=usedEarlier(), now=usedNow();
+  const free=c=>!locked.has(c)&&!now.has(c);
+
+  const picks=DraftPlan.stageList(t,g,{kind:"picks",free,minSample:MIN_N});
+  const bans=DraftPlan.stageList(t,g,{kind:"bans",free,minSample:MIN_N});
+  const firstBan=Object.entries(t.first_ban||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const stageN=picks.stageN;
+  const anyThin=picks.thin||bans.thin;
+
+  const block=(title,o)=>{
+    if(!o.rows.length) return `<div class="hint" style="margin:14px 0 6px">${title}</div><div class="hint">Nothing left to show: it is all off the board.</div>`;
+    let h=`<div class="hint" style="margin:14px 0 6px">${title} · ${o.label}, ${o.N} game${o.N===1?"":"s"}</div>`;
+    o.rows.forEach(([c,n])=>{
+      h+=`<div class="stat"><span>${c}</span><b>${n}/${o.N}${o.thin?"":` <span class="small">${o.pct(n)}%</span>`}</b></div>`;
+      if(!o.thin) h+=`<div class="bar"><i style="width:${o.pct(n)}%"></i></div>`;
+    });
+    if(o.note) h+=`<div class="hint">${o.note}</div>`;
+    return h;
+  };
+
+  let html="";
+  html+=`<div class="planhead"><b>${t.name}</b><span class="small">${stageN} game${stageN===1?"":"s"} at game ${g} in the data</span>${anyThin?`<span class="chip">thin sample</span>`:""}</div>`;
+  html+=block("Ban targets: their most-picked champions, still on the board", picks);
+  html+=block("What they will ban from you, still on the board", bans);
+
+  if(firstBan.length){
+    html+=`<div class="hint" style="margin:14px 0 6px">First ban, all ${t.games} games</div>`;
+    html+=`<div class="locklist">${firstBan.map(([c,n])=>`<span class="lock">${c} <em>${n}</em></span>`).join("")}</div>`;
+  }
+
+  if(anyThin){
+    html+=`<div class="thinwarn">${stageN} game${stageN===1?"":"s"} at this stage and ${t.games} in total is too small to call a tendency, so no rates are drawn. The counts are what the data says.</div>`;
+  }
+  html+=`<div class="hint" style="margin:12px 0 0">Counts from the GRID draft feeds. No win-rate or matchup data on this board, so it does not say which ban wins.</div>`;
+  $("plan").innerHTML=html;
+
+  const sum=DraftPlan.lockedSummary(t, locked, 10);
+  let poolHtml="";
+  poolHtml+=`<div class="stat"><span>Champions locked by earlier games</span><b>${sum.lockedCount}</b></div>`;
+  poolHtml+=`<div class="stat"><span>Of their top ${sum.topN} picks, already locked</span><b>${sum.gone.length}/${sum.topN}</b></div>`;
+  poolHtml+=`<div class="hint">Fearless removes every champion picked in an earlier game from both teams. ${sum.gone.length?("Gone so far: "+sum.gone.join(", ")+"."):`None of their top ${sum.topN} are gone yet.`}</div>`;
+  $("pool").innerHTML=poolHtml;
+}
+
+function exportPlan(){
+  const md=DraftPlan.build({
+    data: DATA,
+    opponent: opponent(),
+    teams: teamNames(),
+    format: $("fmt").value,
+    firstPickSide: $("fp").value,
+    drafts: series.games,
+    currentGame: series.game,
+    minSample: MIN_N,
+    generatedAt: new Date(),
+  });
+  const blob=new Blob([md],{type:"text/markdown;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="draft-room-plan.md";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  state.msg="Plan exported: draft-room-plan.md";
+  render();
+}
+
+boot();
+</script>
+</body>
+</html>
